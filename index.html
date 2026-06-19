@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Ledger — Tuition Fee Management</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --paper: #fdf8ef;
+    --paper-line: #e8dcc4;
+    --card: #fffefa;
+    --ink: #221f1a;
+    --ink-soft: #6b6356;
+    --ink-faint: #a39a87;
+    --tan: #d4a373;
+    --tan-deep: #b9824f;
+    --paid: #2d6a4f;
+    --paid-bg: #e3efe7;
+    --pending: #bc6c25;
+    --pending-bg: #faf0e0;
+    --overdue: #9d2933;
+    --overdue-bg: #f7e6e7;
+    --radius: 10px;
+    --shadow-stub: inset -3px 0 0 var(--tan);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: var(--paper);
+    background-image: repeating-linear-gradient(transparent, transparent 36px, var(--paper-line) 37px);
+    color: var(--ink);
+    font-size: 14.5px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  h1, h2, h3, .display { font-family: 'Lora', serif; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--tan); border-radius: 4px; }
+
+  /* ── Header ── */
+  header {
+    background: var(--card);
+    border-bottom: 2px solid var(--ink);
+    padding: 0 28px;
+    height: 68px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand .mark { font-family: 'Lora', serif; font-weight: 700; font-size: 21px; letter-spacing: -0.01em; }
+  .brand .sub { font-size: 11px; color: var(--ink-soft); letter-spacing: 0.12em; text-transform: uppercase; border-left: 1px solid var(--paper-line); padding-left: 10px; }
+  .view-switch { display: flex; gap: 2px; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 7px; padding: 3px; }
+  .view-switch button { background: transparent; border: none; padding: 7px 16px; border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--ink-soft); font-family: 'Source Sans 3', sans-serif; }
+  .view-switch button.active { background: var(--ink); color: var(--paper); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 28px 60px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── Page heading ── */
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 26px; flex-wrap: wrap; gap: 14px; }
+  .page-title { font-size: 26px; font-weight: 700; }
+  .page-title .vol { color: var(--tan-deep); font-style: italic; font-weight: 500; }
+  .page-date { font-size: 12px; color: var(--ink-faint); font-family: 'JetBrains Mono', monospace; margin-top: 4px; }
+
+  /* ── Buttons ── */
+  .btn { font-family: 'Source Sans 3', sans-serif; border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); padding: 9px 18px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .12s; }
+  .btn:hover { background: var(--ink); color: var(--paper); }
+  .btn-primary { background: var(--ink); color: var(--paper); }
+  .btn-primary:hover { background: var(--tan-deep); border-color: var(--tan-deep); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; border-radius: 6px; }
+  .btn-danger { border-color: var(--overdue); color: var(--overdue); }
+  .btn-danger:hover { background: var(--overdue); color: white; }
+
+  /* ── Dashboard stat strip ── */
+  .stat-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; border: 1.5px solid var(--ink); border-radius: var(--radius); overflow: hidden; margin-bottom: 28px; background: var(--card); }
+  .stat-cell { padding: 16px 18px; border-right: 1px solid var(--paper-line); }
+  .stat-cell:last-child { border-right: none; }
+  .stat-label { font-size: 10.5px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 7px; font-weight: 600; }
+  .stat-val { font-family: 'Lora', serif; font-size: 23px; font-weight: 700; }
+  .stat-val.paid { color: var(--paid); }
+  .stat-val.pending { color: var(--pending); }
+  .stat-val.overdue { color: var(--overdue); }
+  @media (max-width: 900px) { .stat-strip { grid-template-columns: repeat(2,1fr); } .stat-cell:nth-child(2) { border-right:none; } }
+
+  /* ── Toolbar ── */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+  .search-box { flex: 1; min-width: 200px; position: relative; }
+  .search-box input { width: 100%; padding: 10px 14px 10px 36px; border: 1.5px solid var(--ink); border-radius: 7px; background: var(--card); font-size: 13.5px; font-family: inherit; color: var(--ink); }
+  .search-box input:focus { outline: none; border-color: var(--tan-deep); }
+  .search-box::before { content: '🔍'; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; opacity: 0.5; }
+  .filter-chip { background: var(--card); border: 1.5px solid var(--paper-line); border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--ink-soft); }
+  .filter-chip.active { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+
+  /* ── Ledger card (signature element) ── */
+  .ledger-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+  .ledger-card {
+    background: var(--card);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius);
+    display: flex;
+    overflow: hidden;
+    position: relative;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .ledger-card:hover { transform: translateY(-2px); box-shadow: 4px 6px 0 rgba(34,31,26,0.08); }
+  .ledger-main { flex: 1; padding: 16px 16px 14px; min-width: 0; }
+  .ledger-id { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); margin-bottom: 4px; letter-spacing: 0.03em; }
+  .ledger-name { font-family: 'Lora', serif; font-weight: 700; font-size: 17px; margin-bottom: 2px; }
+  .ledger-course { font-size: 12.5px; color: var(--ink-soft); margin-bottom: 12px; }
+  .ledger-row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 3px 0; }
+  .ledger-row .lbl { color: var(--ink-faint); }
+  .ledger-row .v { font-weight: 600; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .ledger-actions { display: flex; gap: 6px; margin-top: 12px; }
+
+  /* Stub — the receipt-edge with balance, signature element */
+  .ledger-stub {
+    width: 92px;
+    flex-shrink: 0;
+    background: repeating-linear-gradient(45deg, var(--paper) 0 6px, #f4ead8 6px 12px);
+    border-left: 1.5px dashed var(--ink-faint);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 10px 6px;
+    text-align: center;
+    position: relative;
+  }
+  .ledger-stub::before, .ledger-stub::after {
+    content: ''; position: absolute; width: 14px; height: 14px; background: var(--paper);
+    border-radius: 50%; left: -7px;
+  }
+  .ledger-stub::before { top: -7px; }
+  .ledger-stub::after { bottom: -7px; }
+  .stub-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); margin-bottom: 4px; font-weight: 700; }
+  .stub-amount { font-family: 'Lora', serif; font-weight: 700; font-size: 17px; line-height: 1.15; }
+  .stub-status { margin-top: 8px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 10px; }
+  .status-paid    { background: var(--paid-bg);    color: var(--paid); }
+  .status-pending { background: var(--pending-bg); color: var(--pending); }
+  .status-overdue { background: var(--overdue-bg); color: var(--overdue); }
+  .stub-amount.paid    { color: var(--paid); }
+  .stub-amount.pending { color: var(--pending); }
+  .stub-amount.overdue { color: var(--overdue); }
+
+  /* ── Modal ── */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(34,31,26,0.55); z-index: 400; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 26px; width: 100%; max-width: 440px; box-shadow: 6px 8px 0 rgba(34,31,26,0.12); max-height: 90vh; overflow-y: auto; }
+  .modal h3 { font-size: 19px; margin-bottom: 4px; }
+  .modal .modal-sub { font-size: 12.5px; color: var(--ink-soft); margin-bottom: 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 12px; border: 1.5px solid var(--paper-line); border-radius: 6px;
+    font-size: 13.5px; font-family: inherit; background: var(--paper); color: var(--ink);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--tan-deep); }
+  .field-row { display: flex; gap: 10px; }
+  .field-row .field { flex: 1; }
+  .modal-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  .balance-preview { background: var(--paper); border: 1px dashed var(--paper-line); border-radius: 7px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 14px; display: flex; justify-content: space-between; }
+
+  /* ── Payment history list ── */
+  .payment-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--paper-line); border-radius: 7px; margin-top: 4px; }
+  .payment-item { display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--paper-line); font-size: 12.5px; }
+  .payment-item:last-child { border-bottom: none; }
+  .payment-amt { font-weight: 700; color: var(--paid); font-family: 'JetBrains Mono', monospace; }
+  .payment-date { color: var(--ink-faint); font-size: 11.5px; }
+
+  /* ── Student view ── */
+  .student-hero { background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 24px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+  .student-hero h2 { font-size: 22px; }
+  .student-hero .meta { font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+  .progress-track { width: 100%; height: 10px; background: var(--paper); border: 1px solid var(--paper-line); border-radius: 6px; overflow: hidden; margin-top: 14px; }
+  .progress-fill { height: 100%; background: var(--paid); transition: width .5s; }
+  .link-select { margin-bottom: 18px; }
+  .link-select select { padding: 9px 14px; border: 1.5px solid var(--ink); border-radius: 7px; font-size: 13.5px; background: var(--card); font-family: inherit; }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 50px 20px; color: var(--ink-faint); grid-column: 1/-1; }
+  .empty-state .icon { font-size: 38px; margin-bottom: 10px; opacity: 0.5; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 22px; right: 22px; background: var(--ink); color: var(--paper); padding: 11px 18px; border-radius: 8px; font-size: 13px; z-index: 999; opacity: 0; transition: opacity .25s; max-width: 320px; }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 640px) {
+    main { padding: 20px 16px; }
+    .ledger-card { flex-direction: column; }
+    .ledger-stub { width: 100%; flex-direction: row; padding: 10px; border-left: none; border-top: 1.5px dashed var(--ink-faint); }
+    .ledger-stub::before, .ledger-stub::after { display: none; }
+    .stub-amount { margin: 0 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- Admin Login Modal -->
+<div class="modal-overlay" id="login-modal">
+  <div class="modal" style="max-width:360px">
+    <h3>Admin login</h3>
+    <div class="modal-sub">Enter your credentials to manage the fee register.</div>
+    <div class="field"><label>Username</label><input id="login-username" placeholder="Username" onkeydown="if(event.key==='Enter')document.getElementById('login-password').focus()"></div>
+    <div class="field"><label>Password</label><input id="login-password" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')submitLogin()"></div>
+    <div id="login-error" style="display:none;color:var(--overdue);font-size:12.5px;margin-bottom:6px;font-weight:600">Incorrect username or password.</div>
+    <div class="modal-btns">
+      <button class="btn" onclick="cancelLogin()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitLogin()">Log in</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <span class="mark">📒 The Ledger</span>
+    <span class="sub">Tuition Fee Register</span>
+  </div>
+  <div class="view-switch">
+    <button id="admin-tab-btn" onclick="handleAdminTabClick(this)">Admin</button>
+    <button class="active" onclick="switchView('student', this)">Student view</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ════════ ADMIN VIEW ════════ -->
+  <div class="view" id="view-admin">
+
+    <div class="page-head">
+      <div>
+        <div class="page-title">Fee Register <span class="vol">— this term</span></div>
+        <div class="page-date" id="today-date"></div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn" onclick="logoutAdmin()">Log out</button>
+        <button class="btn btn-primary" onclick="openAddModal()">+ Add new student</button>
+      </div>
+    </div>
+
+    <div class="stat-strip" id="stat-strip">
+      <div class="stat-cell"><div class="stat-label">Students</div><div class="stat-val" id="stat-students">—</div></div>
+      <div class="stat-cell"><div class="stat-label">Collected</div><div class="stat-val paid" id="stat-collected">—</div></div>
+      <div class="stat-cell"><div class="stat-label">Pending</div><div class="stat-val pending" id="stat-pending">—</div></div>
+      <div class="stat-cell"><div class="stat-label">Collection rate</div><div class="stat-val" id="stat-rate">—</div></div>
+      <div class="stat-cell"><div class="stat-label">Overdue</div><div class="stat-val overdue" id="stat-overdue">—</div></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box"><input id="search-input" placeholder="Search by name or Student ID…" oninput="handleSearch()"></div>
+      <button class="filter-chip active" data-status="" onclick="filterStatus('',this)">All</button>
+      <button class="filter-chip" data-status="paid" onclick="filterStatus('paid',this)">Fully paid</button>
+      <button class="filter-chip" data-status="pending" onclick="filterStatus('pending',this)">Pending</button>
+      <button class="filter-chip" data-status="overdue" onclick="filterStatus('overdue',this)">Overdue</button>
+    </div>
+
+    <div class="ledger-grid" id="ledger-grid">
+      <div class="empty-state"><div class="icon">📋</div><p>Loading register…</p></div>
+    </div>
+  </div>
+
+  <!-- ════════ STUDENT VIEW ════════ -->
+  <div class="view active" id="view-student">
+    <div class="page-head">
+      <div>
+        <div class="page-title">My fee status</div>
+        <div class="page-date">Shared view · no login required</div>
+      </div>
+    </div>
+    <div class="link-select">
+      <label style="font-size:12px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Viewing as (demo selector — in production each student gets their own link)</label>
+      <select id="student-picker" onchange="loadStudentView(this.value)"></select>
+    </div>
+    <div id="student-content"></div>
+  </div>
+
+</main>
+
+<!-- Add / Edit Student Modal -->
+<div class="modal-overlay" id="student-modal">
+  <div class="modal">
+    <h3 id="modal-title">Add new student</h3>
+    <div class="modal-sub" id="modal-sub">A unique Student ID will be generated automatically.</div>
+    <input type="hidden" id="edit-student-id">
+    <div class="field"><label>Student name</label><input id="f-name" placeholder="e.g. Priya Sharma"></div>
+    <div class="field-row">
+      <div class="field"><label>Contact number</label><input id="f-contact" placeholder="9876543210"></div>
+      <div class="field"><label>Total fee (₹)</label><input id="f-fee" type="number" placeholder="15000"></div>
+    </div>
+    <div class="field"><label>Course / class</label><input id="f-course" placeholder="e.g. Class 10 - Mathematics"></div>
+    <div class="field"><label>Due date (optional)</label><input id="f-duedate" type="date"></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal('student-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStudent()" id="save-student-btn">Save student</button>
+    </div>
+  </div>
+</div>
+
+<!-- Record Payment Modal -->
+<div class="modal-overlay" id="payment-modal">
+  <div class="modal">
+    <h3>Record payment</h3>
+    <div class="modal-sub" id="payment-sub">—</div>
+    <div class="balance-preview">
+      <span>Pending balance</span>
+      <strong id="payment-balance-preview">₹0</strong>
+    </div>
+    <input type="hidden" id="payment-student-id">
+    <div class="field"><label>Amount received (₹)</label><input id="f-payment-amount" type="number" placeholder="5000"></div>
+    <div class="field"><label>Note (optional)</label><input id="f-payment-note" placeholder="e.g. Cash, 2nd installment"></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal('payment-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitPayment()">Record payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Payment History Modal -->
+<div class="modal-overlay" id="history-modal">
+  <div class="modal">
+    <h3 id="history-title">Payment history</h3>
+    <div class="modal-sub" id="history-sub">—</div>
+    <div class="payment-list" id="history-list"></div>
+    <div class="modal-btns"><button class="btn" onclick="closeModal('history-modal')">Close</button></div>
+  </div>
+</div>
+
+<script>
+let API_BASE = window.location.origin.includes('localhost') ? 'http://localhost:4000' : window.location.origin;
+let allStudents = [];
+let currentSearch = '';
+let currentStatusFilter = '';
+
+// ── Admin auth ───────────────────────────────────────────────────────────────
+const ADMIN_USERNAME = 'Nagaraju855';
+const ADMIN_PASSWORD = '939053';
+let isAdminAuthed = sessionStorage.getItem('ledger_admin_authed') === 'true';
+
+function handleAdminTabClick(btn) {
+  if (isAdminAuthed) {
+    switchView('admin', btn);
+    return;
+  }
+  document.getElementById('login-username').value = '';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-error').style.display = 'none';
+  document.getElementById('login-modal').classList.add('show');
+  setTimeout(() => document.getElementById('login-username').focus(), 50);
+}
+
+function cancelLogin() {
+  document.getElementById('login-modal').classList.remove('show');
+}
+
+function submitLogin() {
+  const u = document.getElementById('login-username').value.trim();
+  const p = document.getElementById('login-password').value.trim();
+  if (u === ADMIN_USERNAME && p === ADMIN_PASSWORD) {
+    isAdminAuthed = true;
+    sessionStorage.setItem('ledger_admin_authed', 'true');
+    document.getElementById('login-modal').classList.remove('show');
+    switchView('admin', document.getElementById('admin-tab-btn'));
+    toast('✅ Logged in as admin');
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+  }
+}
+
+function logoutAdmin() {
+  isAdminAuthed = false;
+  sessionStorage.removeItem('ledger_admin_authed');
+  switchView('student', document.querySelector('.view-switch button:nth-child(2)'));
+  toast('Logged out of admin');
+}
+
+function toast(msg, dur=2800) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+function fmt(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(API_BASE + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await res.json();
+  if (!res.ok) throw data;
+  return data;
+}
+
+document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+// ── View switching ──────────────────────────────────────────────────────────
+function switchView(v, btn) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelectorAll('.view-switch button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (v === 'admin') loadStudents();
+  if (v === 'student') loadStudentPicker();
+}
+
+// ── Dashboard ────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const d = await apiFetch('/api/dashboard');
+    document.getElementById('stat-students').textContent = d.totalStudents;
+    document.getElementById('stat-collected').textContent = fmt(d.totalCollected);
+    document.getElementById('stat-pending').textContent = fmt(d.totalPending);
+    document.getElementById('stat-rate').textContent = d.collectionRate + '%';
+    document.getElementById('stat-overdue').textContent = d.statusBreakdown.overdue;
+  } catch(e) { console.warn('dashboard failed', e); }
+}
+
+// ── Students list ────────────────────────────────────────────────────────────
+async function loadStudents() {
+  try {
+    const params = new URLSearchParams();
+    if (currentSearch) params.set('search', currentSearch);
+    if (currentStatusFilter) params.set('status', currentStatusFilter);
+    const d = await apiFetch('/api/students?' + params.toString());
+    allStudents = d.students;
+    renderLedger(allStudents);
+    loadDashboard();
+  } catch(e) {
+    document.getElementById('ledger-grid').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><p>Could not reach the API. Is the server running?</p></div>';
+  }
+}
+
+function handleSearch() {
+  currentSearch = document.getElementById('search-input').value;
+  loadStudents();
+}
+
+function filterStatus(status, btn) {
+  currentStatusFilter = status;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  loadStudents();
+}
+
+function renderLedger(students) {
+  const grid = document.getElementById('ledger-grid');
+  if (!students.length) {
+    grid.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>No students match — try a different search or add a new student.</p></div>';
+    return;
+  }
+  grid.innerHTML = students.map(s => `
+    <div class="ledger-card">
+      <div class="ledger-main">
+        <div class="ledger-id">${s.studentId}</div>
+        <div class="ledger-name">${s.name}</div>
+        <div class="ledger-course">${s.course}</div>
+        <div class="ledger-row"><span class="lbl">Total fee</span><span class="v">${fmt(s.totalFee)}</span></div>
+        <div class="ledger-row"><span class="lbl">Paid</span><span class="v">${fmt(s.amountPaid)}</span></div>
+        <div class="ledger-row"><span class="lbl">Contact</span><span class="v" style="font-weight:400">${s.contact}</span></div>
+        <div class="ledger-actions">
+          <button class="btn btn-sm" onclick='openEditModal(${JSON.stringify(s).replace(/'/g,"&apos;")})'>Edit</button>
+          <button class="btn btn-sm" onclick="openHistoryModal('${s.studentId}')">History</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteStudent('${s.studentId}','${s.name.replace(/'/g,"\\'")}')">Delete</button>
+        </div>
+      </div>
+      <div class="ledger-stub">
+        <div class="stub-label">Balance</div>
+        <div class="stub-amount ${s.status}">${fmt(s.pendingBalance)}</div>
+        <div class="stub-status status-${s.status}">${s.status}</div>
+        ${s.status !== 'paid' ? `<button class="btn btn-sm btn-primary" style="margin-top:10px;width:100%" onclick="openPaymentModal('${s.studentId}','${s.name.replace(/'/g,"\\'")}',${s.pendingBalance})">Record pay</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+// ── Add / Edit student ──────────────────────────────────────────────────────
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Add new student';
+  document.getElementById('modal-sub').textContent = 'A unique Student ID will be generated automatically.';
+  document.getElementById('edit-student-id').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-contact').value = '';
+  document.getElementById('f-fee').value = '';
+  document.getElementById('f-course').value = '';
+  document.getElementById('f-duedate').value = '';
+  document.getElementById('save-student-btn').textContent = 'Save student';
+  document.getElementById('student-modal').classList.add('show');
+}
+
+function openEditModal(s) {
+  document.getElementById('modal-title').textContent = 'Edit student — ' + s.studentId;
+  document.getElementById('modal-sub').textContent = 'Update details. Student ID cannot be changed.';
+  document.getElementById('edit-student-id').value = s.studentId;
+  document.getElementById('f-name').value = s.name;
+  document.getElementById('f-contact').value = s.contact;
+  document.getElementById('f-fee').value = s.totalFee;
+  document.getElementById('f-course').value = s.course;
+  document.getElementById('f-duedate').value = s.dueDate ? s.dueDate.split('T')[0] : '';
+  document.getElementById('save-student-btn').textContent = 'Update student';
+  document.getElementById('student-modal').classList.add('show');
+}
+
+async function saveStudent() {
+  const id = document.getElementById('edit-student-id').value;
+  const name = document.getElementById('f-name').value.trim();
+  const contact = document.getElementById('f-contact').value.trim();
+  const fee = document.getElementById('f-fee').value;
+  const course = document.getElementById('f-course').value.trim();
+  const dueDate = document.getElementById('f-duedate').value;
+
+  if (!name || !contact || !course || !fee) { toast('❌ Please fill all required fields'); return; }
+
+  try {
+    if (id) {
+      await apiFetch(`/api/students/${id}`, { method: 'PUT', body: JSON.stringify({ name, contact, course, totalFee: fee, dueDate }) });
+      toast(`✅ Updated ${name}`);
+    } else {
+      const s = await apiFetch('/api/students', { method: 'POST', body: JSON.stringify({ name, contact, course, totalFee: fee, dueDate }) });
+      toast(`✅ Added ${s.name} — ID: ${s.studentId}`);
+    }
+    closeModal('student-modal');
+    loadStudents();
+  } catch(e) { toast('❌ ' + (e.message || 'Failed to save')); }
+}
+
+async function deleteStudent(id, name) {
+  if (!confirm(`Delete ${name} (${id})? This cannot be undone.`)) return;
+  try {
+    await apiFetch(`/api/students/${id}`, { method: 'DELETE' });
+    toast(`🗑️ Deleted ${name}`);
+    loadStudents();
+  } catch(e) { toast('❌ Delete failed'); }
+}
+
+// ── Payments ─────────────────────────────────────────────────────────────────
+function openPaymentModal(id, name, balance) {
+  document.getElementById('payment-student-id').value = id;
+  document.getElementById('payment-sub').textContent = `${name} — ${id}`;
+  document.getElementById('payment-balance-preview').textContent = fmt(balance);
+  document.getElementById('f-payment-amount').value = '';
+  document.getElementById('f-payment-note').value = '';
+  document.getElementById('payment-modal').classList.add('show');
+}
+
+async function submitPayment() {
+  const id = document.getElementById('payment-student-id').value;
+  const amount = document.getElementById('f-payment-amount').value;
+  const note = document.getElementById('f-payment-note').value.trim();
+  if (!amount || parseFloat(amount) <= 0) { toast('❌ Enter a valid amount'); return; }
+
+  try {
+    const r = await apiFetch(`/api/students/${id}/payments`, { method: 'POST', body: JSON.stringify({ amount, note }) });
+    toast(`✅ ${r.message}`);
+    closeModal('payment-modal');
+    loadStudents();
+  } catch(e) { toast('❌ ' + (e.message || 'Payment failed')); }
+}
+
+// ── Payment history ──────────────────────────────────────────────────────────
+async function openHistoryModal(id) {
+  try {
+    const d = await apiFetch(`/api/students/${id}/payments`);
+    document.getElementById('history-title').textContent = 'Payment history';
+    document.getElementById('history-sub').textContent = `${d.name} — ${d.studentId} · ${d.count} payment${d.count!==1?'s':''}`;
+    const list = document.getElementById('history-list');
+    if (!d.payments.length) {
+      list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--ink-faint);font-size:13px">No payments recorded yet</div>';
+    } else {
+      list.innerHTML = [...d.payments].reverse().map(p => `
+        <div class="payment-item">
+          <div><div class="payment-amt">${fmt(p.amount)}</div>${p.note ? `<div style="color:var(--ink-soft);font-size:11.5px;margin-top:2px">${p.note}</div>` : ''}</div>
+          <div class="payment-date">${new Date(p.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
+        </div>`).join('');
+    }
+    document.getElementById('history-modal').classList.add('show');
+  } catch(e) { toast('❌ Could not load history'); }
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+// ── Student view (shared link simulation) ───────────────────────────────────
+async function loadStudentPicker() {
+  try {
+    const d = await apiFetch('/api/students');
+    const picker = document.getElementById('student-picker');
+    picker.innerHTML = d.students.map(s => `<option value="${s.studentId}">${s.name} — ${s.studentId}</option>`).join('');
+    if (d.students.length) loadStudentView(d.students[0].studentId);
+    else document.getElementById('student-content').innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>No students yet — add one from Admin view.</p></div>';
+  } catch(e) {
+    document.getElementById('student-content').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><p>Could not reach the API.</p></div>';
+  }
+}
+
+async function loadStudentView(studentId) {
+  try {
+    const s = await apiFetch(`/api/students/${studentId}`);
+    const pct = s.totalFee > 0 ? Math.round((s.amountPaid / s.totalFee) * 100) : 0;
+    const statusLabel = { paid: 'Fully paid', pending: 'Payment pending', overdue: 'Overdue' }[s.status];
+
+    document.getElementById('student-content').innerHTML = `
+      <div class="student-hero">
+        <div>
+          <h2>${s.name}</h2>
+          <div class="meta">${s.studentId} · ${s.course} · ${s.contact}</div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:12px;color:var(--ink-faint);margin-top:6px">${pct}% of total fee paid</div>
+        </div>
+        <div class="stub-status status-${s.status}" style="font-size:11px;padding:6px 14px">${statusLabel}</div>
+      </div>
+      <div class="stat-strip" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat-cell"><div class="stat-label">Total fee</div><div class="stat-val">${fmt(s.totalFee)}</div></div>
+        <div class="stat-cell"><div class="stat-label">Amount paid</div><div class="stat-val paid">${fmt(s.amountPaid)}</div></div>
+        <div class="stat-cell"><div class="stat-label">Pending balance</div><div class="stat-val ${s.status==='paid'?'paid':'pending'}">${fmt(s.pendingBalance)}</div></div>
+      </div>
+      <h3 style="margin:24px 0 12px;font-size:17px">Payment history</h3>
+      <div class="payment-list" style="max-height:none">
+        ${s.paymentHistory.length ? [...s.paymentHistory].reverse().map(p => `
+          <div class="payment-item">
+            <div><div class="payment-amt">${fmt(p.amount)}</div>${p.note ? `<div style="color:var(--ink-soft);font-size:11.5px;margin-top:2px">${p.note}</div>` : ''}</div>
+            <div class="payment-date">${new Date(p.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
+          </div>`).join('') : '<div style="padding:24px;text-align:center;color:var(--ink-faint);font-size:13px">No payments recorded yet</div>'}
+      </div>
+    `;
+  } catch(e) { toast('❌ Could not load student'); }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadStudentPicker();
+</script>
+</body>
+</html>
